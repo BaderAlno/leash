@@ -121,3 +121,27 @@ test("a chain mixing old (no nonce) and new (nonce) records verifies, and editin
   mixed[3] = { ...mixed[3], nonce: "cd".repeat(16) };
   assert.equal(verify(mixed, onchain)[3].ok, false);
 });
+
+// --- spend-capped keys (SPL delegate)
+import { approveIx, revokeIx, usdcDelegatedTransferIx, usdcAta } from "../src/solana.js";
+test("approve gives the agent an on-chain allowance of exactly the budget (ApproveChecked)", async () => {
+  const treasury = await generateKeyPairSigner(), agentKey = await generateKeyPairSigner();
+  const ix = await approveIx(treasury, agentKey.address, 0.05);
+  assert.equal(ix.data![0], 13); // ApproveChecked discriminator
+  assert.equal(new DataView(ix.data!.buffer, ix.data!.byteOffset).getBigUint64(1, true), 50_000n);
+  assert.equal(ix.accounts![0].address, await usdcAta(treasury.address));
+  assert.equal(ix.accounts![2].address, agentKey.address);
+});
+test("revoke is a single Revoke instruction signed by the treasury", async () => {
+  const treasury = await generateKeyPairSigner();
+  const ix = await revokeIx(treasury);
+  assert.equal(ix.data![0], 5); // Revoke discriminator
+  assert.equal(ix.accounts![1].address, treasury.address);
+});
+test("delegated transfer spends from the treasury account but is signed by the agent", async () => {
+  const treasury = await generateKeyPairSigner(), agentKey = await generateKeyPairSigner();
+  const ix = await usdcDelegatedTransferIx(agentKey, treasury.address, address(SELLER), 0.01);
+  assert.equal(ix.data![0], 12);
+  assert.equal(ix.accounts![0].address, await usdcAta(treasury.address)); // source = treasury
+  assert.equal(ix.accounts![3].address, agentKey.address);               // authority = delegate (agent)
+});

@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { address, type KeyPairSigner } from "@solana/kit";
 import { canon, GENESIS, sha256 } from "./canon.js";
 import { explorerTx, LOG_FILE } from "./config.js";
-import { memoIx, sendIx, usdcTransferIx } from "./solana.js";
+import { memoIx, sendIx, usdcDelegatedTransferIx, usdcTransferIx } from "./solana.js";
 
 export type Policy = {
   name: string;
@@ -90,6 +90,8 @@ export class Harness {
     private agentKey: KeyPairSigner,
     private executors: Record<string, Executor>,
     private onEvent: (line: LogLine) => void = () => {},
+    /** If set, send_payment draws from this treasury through the agent's on-chain allowance (SPL delegate). */
+    private treasury?: string,
   ) {
     this.policyHash = sha256(canon(policy));
     if (!existsSync("logs")) mkdirSync("logs");
@@ -138,11 +140,31 @@ export class Harness {
     if (call.tool === "send_payment") {
       // Payment and its audit record land in ONE transaction: both or neither.
       const to = address(String(call.args.to));
-      const transfer = await usdcTransferIx(this.agentKey, to, Number(call.args.amount_usdc));
-      const sig = await sendIx(this.harnessKey, [transfer, memo]);
-      this.spent += verdict.cost;
-      this.commit(e, h, sig, { paidUsdc: verdict.cost });
-      return `Paid ${verdict.cost} USDC. Payment + record in one transaction: ${explorerTx(sig)}`;
+      const amount = Number(call.args.amount_usdc);
+      const transfer = this.treasury
+        ? await usdcDelegatedTransferIx(this.agentKey, address(this.treasury), to, amount)
+        : await usdcTransferIx(this.agentKey, to, amount);
+      try {
+        const sig = await sendIx(this.harnessKey, [transfer, memo]);
+        this.spent += verdict.cost;
+        this.commit(e, h, sig, { paidUsdc: verdict.cost, ...(this.treasury ? { from: "treasury allowance" } : {}) });
+        return `Paid ${verdict.cost} USDC${this.treasury ? " from the treasury allowance" : ""}. Payment + record in one transaction: ${explorerTx(sig)}`;
+      } catch (err) {
+        // The policy said yes, but the chain said no (allowance revoked or exceeded, or funds missing).
+        // Nothing moved, the ALLOW memo did not land either (same transaction). Record the refusal instead.
+        const msg = String((err as Error)?.message ?? err);
+        let blob = msg;
+        try { blob += " " + JSON.stringify((err as { context?: unknown }).context ?? {}) + " " + String((err as { cause?: unknown }).cause ?? ""); } catch { /* keep msg */ }
+        // SPL Token errors: 1 = InsufficientFunds (balance or allowance), 4 = OwnerMismatch (signer is no longer a delegate).
+        const why = /"Custom":\s*4|custom program error: 0x4|owner does not match/i.test(blob) ? "no allowance (revoked)"
+          : /"Custom":\s*1\b|custom program error: 0x1\b|insufficient/i.test(blob) ? "insufficient funds or allowance"
+          : "transaction rejected";
+        const b = this.entry(call.tool, call.args, "BLOCK", `on-chain refusal by the token program: ${why}`);
+        const bh = hashEntry(b);
+        const bsig = await sendIx(this.harnessKey, [memoIx(memoText(b.seq, "BLOCK", bh), this.harnessKey)]);
+        this.commit(b, bh, bsig, { chainError: msg.slice(0, 200) });
+        return `BLOCKED on-chain: the token program refused the payment (${why}). Recorded: ${explorerTx(bsig)}`;
+      }
     }
 
     // Commit first, then act: the decision is on-chain before the side effect happens.

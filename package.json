@@ -16,7 +16,9 @@
     "trim": "tsx scripts/trim.ts",
     "preflight": "tsx scripts/preflight.ts",
     "tamper": "tsx scripts/tamper.ts tamper",
-    "untamper": "tsx scripts/tamper.ts untamper"
+    "untamper": "tsx scripts/tamper.ts untamper",
+    "allowance": "tsx scripts/allowance.ts",
+    "revoke": "tsx scripts/allowance.ts revoke"
   },
   "keywords": [],
   "author": "",

@@ -25,6 +25,11 @@ Run `npm run tamper` (flips one BLOCK to ALLOW, with a backup) and refresh. That
 
 Run `npm run untamper` before the Q&A.
 
+## 3:40–4:10 · Kill switch (Solana enforces it, not us)
+Run `npm run revoke`, then `npm run scripted`.
+> "The treasury just revoked the agent's allowance in one Solana transaction. The policy still says yes to the tip, but the SPL Token program says no. Our harness can't override that, and the refusal is on-chain too."
+Show /verify: the allowance reads *Revoked*. Restore with `npm run allowance grant`.
+
 ## 4:00–5:00 · Honest limits + what's next
 > "With Gemini, spotlighting alone stopped the injection, but you can't bet a treasury on that. What we prove: every decision was committed before execution, nothing was deleted, the policy never changed, and the agent can't overspend its wallet. What we don't prove yet: that the harness ran our exact code. The next step is moving the harness into a TEE and posting its attestation through Solana Confidential Compute."
 
@@ -41,7 +46,10 @@ No. Only a 64-character hash and the decision go on-chain. Arguments stay in the
 Today, whoever holds the harness key. That's exactly what TEE attestation fixes. We checked the track starter kit's sidecar: its README says end-to-end attestation isn't possible yet, so it's on our roadmap.
 
 **What if the attacker's address is on the allowlist?**
-Then the per-call cap and the wallet balance still limit the damage to the budget.
+Then the per-call cap still applies, and the SPL allowance and the wallet balance cap the damage at the budget. The treasury can revoke in one transaction.
+
+**What if the harness itself is compromised?**
+It can still only spend what the token program allows: the delegate allowance and the agent wallet's balance. A revoke from the treasury stops it.
 
 **Who pays for this?**
 Two buyers. **(1) Companies letting agents spend money** (procurement, API buying, treasury ops). Their pain: finance and compliance can't sign off on an agent without an audit trail they don't have to take on faith. **(2) x402 API sellers**, who want proof the paying agent was authorised before they serve or refund. We ship Leash as middleware for agent frameworks and charge **per verified decision**. The on-chain cost is a fraction of a cent (about 0.000005 SOL per memo), so a price of around $0.001 per decision leaves a healthy margin.

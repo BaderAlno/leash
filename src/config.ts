@@ -12,10 +12,15 @@ export const SELLER_PORT = Number(process.env.SELLER_PORT || 4021);
 export const SELLER_URL = `http://127.0.0.1:${SELLER_PORT}`;
 export const LOG_FILE = "logs/decisions.jsonl";
 
-export type KeyName = "harness" | "agent" | "seller" | "attacker";
+export type KeyName = "harness" | "agent" | "seller" | "attacker" | "treasury";
 
 export function keyPath(name: KeyName) {
   return `keys/${name}.json`;
+}
+
+/** The treasury is optional: without keys/treasury.json, send_payment draws from the agent wallet as before. */
+export function hasKey(name: KeyName) {
+  return existsSync(keyPath(name));
 }
 
 export async function loadSigner(name: KeyName): Promise<KeyPairSigner> {

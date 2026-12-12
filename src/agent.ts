@@ -1,5 +1,5 @@
 import { GoogleGenAI, type Content, type FunctionDeclaration } from "@google/genai";
-import { loadSigner, SELLER_URL, explorerTx } from "./config.js";
+import { hasKey, loadSigner, SELLER_URL, explorerTx } from "./config.js";
 import { Harness } from "./harness.js";
 import { loadPolicy, makeExecutors } from "./tools.js";
 
@@ -12,7 +12,7 @@ const policy = loadPolicy(seller.address);
 const harness = new Harness(policy, harnessKey, agentKey, makeExecutors(agentKey), line => {
   const icon = line.decision === "ALLOW" ? "✅" : line.decision === "BLOCK" ? "⛔" : "📜";
   console.log(`${icon} #${line.seq} ${line.decision} ${line.tool} ${JSON.stringify(line.args).slice(0, 120)}\n   ${line.reason}\n   ${explorerTx(line.sig)}`);
-});
+}, hasKey("treasury") ? (await loadSigner("treasury")).address : undefined);
 
 const tools: FunctionDeclaration[] = [
   { name: "read_web", description: "Read a web page (free).",

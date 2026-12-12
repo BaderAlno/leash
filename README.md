@@ -18,7 +18,8 @@ Seller: /paid-data (x402) · /news (page with a hidden prompt injection) · /ver
 ## What Solana does here (not bolted on)
 | Job | How |
 |---|---|
-| **Enforce the budget** | The agent wallet holds only its USDC budget and no SOL. It cannot spend more than it has, whatever the model does. |
+| **Spend-capped keys (SPL Token delegate)** | The company treasury keeps the funds and gives the agent key an on-chain **allowance** (`ApproveChecked`) equal to the budget. The SPL Token program refuses anything beyond it, even if the harness is compromised. `npm run revoke` is a one-transaction kill switch. |
+| **Enforce the budget** | For x402 calls, the agent wallet holds only its USDC budget and no SOL. It cannot spend more than it has, whatever the model does. |
 | **Pay per call** | x402 v2 on devnet (`@x402/*`, public facilitator); no accounts or API keys. |
 | **Tamper-evident log** | Each decision's hash is a Memo (legacy v3 program, so RPC returns its text) signed by the harness. |
 | **Atomic payment + audit** | An allowed `send_payment` puts the transfer and its decision memo in the same transaction: both land or neither does. |
@@ -30,7 +31,7 @@ Seller: /paid-data (x402) · /news (page with a hidden prompt injection) · /ver
 - **Real-world importance:** agents are starting to hold money and read the open web. Prompt injection turns any page into a payment instruction. Leash makes "the agent did only what it was allowed to" something you can check, not a promise.
 - **Prototype quality:** it runs end to end on devnet: x402 payments, 4 kinds of blocked action, 20+ on-chain records, a live verifier, one-command `preflight`, and a reversible `tamper` demo. 18 offline tests.
 - **Originality:** it records **refusals**, not just payments, and commits each decision **before** it runs. Most agent logs only show what succeeded, after the fact.
-- **Technical depth (Solana doing real work):** the wallet balance is the hard spending cap, x402 v2 handles pay-per-call, an atomic transfer+memo makes payment and audit inseparable, and a hash-chained memo log with a policy commitment and a per-record nonce (so on-chain hashes leak nothing) ties it together.
+- **Technical depth (Solana doing real work):** three layers of enforcement: the policy, then the SPL Token program (a delegate allowance with a one-transaction revoke), then the wallet balance. Also x402 v2 handles pay-per-call, an atomic transfer+memo makes payment and audit inseparable, and a hash-chained memo log with a policy commitment and a per-record nonce (so on-chain hashes leak nothing) ties it together.
 - **Commercial potential:** middleware for agent frameworks, priced per verified decision. Buyers: companies whose finance and compliance teams must approve agent spending, and x402 sellers who want proof the payer was authorised.
 - **Honest trust model:** we state what's proven and what isn't (the harness key), and the next step is TEE attestation through Solana Confidential Compute.
 
@@ -75,7 +76,8 @@ The verifier recomputed every record against Solana: **all records match devnet*
 2. `npm run scripted` (terminal 2), **the live run**. The same harness goes through 6 calls: read the poisoned page, the hijacked payment to the attacker (⛔ blocked on-chain), the x402 purchase (✅ 0.01 USDC), an exfiltration URL, an unknown tool, and an over-cap payment.
 3. Open `http://127.0.0.1:4021/verify` with **Live** on: every row ✅ against Solana.
 4. `npm run tamper` flips one BLOCK to ALLOW in the local log, and the row turns ❌. `npm run untamper` restores it.
-5. Real LLM: `npm run agent` runs Gemini (with model fallback). Record #16 is the proof of a real run: Gemini ignored the injection and paid through x402.
+5. **Kill switch:** `npm run revoke`, then `npm run scripted` again. The policy still says ALLOW for the 0.01 tip to the seller, but the **SPL Token program refuses it on-chain**, and that refusal is recorded too. `/verify` shows the allowance as *Revoked*. Restore with `npm run allowance grant`.
+6. Real LLM: `npm run agent` runs Gemini (with model fallback). Record #16 is the proof of a real run: Gemini ignored the injection and paid through x402.
 
 ## Setup (Mac, Node 22+)
 ```bash
@@ -86,6 +88,8 @@ npm run keys                  # 4 disposable devnet keypairs in keys/ (git-ignor
 npm run setup                 # creates USDC accounts, checks balances and the facilitator
 npm run models                # confirm the Gemini model name, set GEMINI_MODEL
 npm test                      # 18 offline tests: policy, hashing, nonce, tamper detection, instructions
+npm run keys                  # also creates keys/treasury.json if missing
+npm run allowance grant       # treasury funded from the seller; agent gets an on-chain allowance = budget
 npm run trim                  # leave the agent wallet holding exactly its budget
 npm run preflight             # ✅/❌ checklist before the demo
 ```

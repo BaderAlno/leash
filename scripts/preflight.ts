@@ -2,8 +2,8 @@
 import "dotenv/config";
 import { address } from "@solana/kit";
 import { GoogleGenAI } from "@google/genai";
-import { FACILITATOR_URL, NETWORK, RPC_URL, SELLER_URL, loadSigner } from "../src/config.js";
-import { rpc, usdcAta } from "../src/solana.js";
+import { FACILITATOR_URL, NETWORK, RPC_URL, SELLER_URL, hasKey, loadSigner } from "../src/config.js";
+import { allowanceOf, rpc, usdcAta } from "../src/solana.js";
 
 const LAMPORTS_PER_MEMO = 5_000; // base fee for a one-signature transaction
 const results: { ok: boolean; label: string; detail: string }[] = [];
@@ -56,6 +56,14 @@ await check("Seller USDC account exists", async () => {
   const s = await usdc(seller.address);
   if (!s.exists) throw new Error("seller has no USDC account: run npm run setup");
   return `${s.bal} USDC`;
+});
+
+if (hasKey("treasury")) await check("Treasury allowance for the agent (SPL delegate)", async () => {
+  const t = await loadSigner("treasury");
+  const a = await allowanceOf(address(t.address));
+  if (a.delegate !== agent.address) throw new Error("no allowance: run npm run allowance grant");
+  if (a.remaining < 0.01) throw new Error(`${a.remaining} USDC left: run npm run allowance grant`);
+  return `${a.remaining} USDC left of the on-chain allowance`;
 });
 
 await check(`Seller up at ${SELLER_URL}`, async () => {

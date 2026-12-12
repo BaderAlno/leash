@@ -127,7 +127,7 @@ details.settings{position:relative}
 .indep label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .indep input{margin:0!important;width:100%!important}
 .indep .file input{height:auto!important;padding:8px!important;font:12px Inter,sans-serif!important}
-.budget{display:grid;grid-template-columns:1.2fr repeat(3,1fr);gap:24px;align-items:center;padding:18px 22px;margin-bottom:20px}
+.budget{display:grid;grid-template-columns:1.3fr repeat(4,1fr);gap:24px;align-items:center;padding:18px 22px;margin-bottom:20px}
 .budget h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
 .budget p{margin:4px 0 0;color:var(--muted);font-size:13px}
 .budget .m .k{color:var(--faint);font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
@@ -257,6 +257,7 @@ details.settings input{margin-top:8px;width:340px;max-width:100%;height:32px;bac
     <div class="m"><div class="k">Agent wallet (on-chain)</div><div class="v" id="bBal">–</div></div>
     <div class="m"><div class="k">Spent, all sessions</div><div class="v" id="bSpent">–</div></div>
     <div class="m"><div class="k">Per-session budget</div><div class="v" id="bCap">–</div></div>
+    <div class="m" id="bAllowWrap" hidden><div class="k">Treasury allowance</div><div class="v" id="bAllow">–</div><div class="muted" id="bAllowSub" style="font-size:12px"></div></div>
   </section>
 
   <section class="card spot" id="spot" hidden>
@@ -332,11 +333,11 @@ async function verifyAll(){
   if(state.busy)return;state.busy=true;$("run").disabled=true;
   const v=$("verdict");v.className="card verdict pending";$("vicon").innerHTML=BIG.wait;$("vtitle").textContent="Verifying…";$("vsub").textContent="Recomputing every record and checking it against Solana.";
   try{
-    let harness,lines,agent;
+    let harness,lines,agent,j;
     if(state.fileLines){lines=state.fileLines;harness=$("hAddr").value.trim();agent=$("aAddr").value.trim();if(!harness)throw new Error("Enter the harness address to verify a loaded file")}
-    else{const j=await (await fetch("/log",{cache:"no-store"})).json();lines=j.lines;harness=$("hAddr").value.trim()||j.harness;agent=$("aAddr").value.trim()||j.agent;state.mint=j.usdcMint;
+    else{j=await (await fetch("/log",{cache:"no-store"})).json();lines=j.lines;harness=$("hAddr").value.trim()||j.harness;agent=$("aAddr").value.trim()||j.agent;state.mint=j.usdcMint;
       if(!$("hAddr").value)$("hAddr").placeholder=j.harness;if(!$("aAddr").value&&j.agent)$("aAddr").placeholder=j.agent}
-    state.harness=harness;state.agent=agent;state.lines=lines;$("harnessChip").textContent=short(harness,4,4);
+    state.harness=harness;state.agent=agent;state.treasury=state.fileLines?null:(j?.treasury||null);state.lines=lines;$("harnessChip").textContent=short(harness,4,4);
     const url=$("rpc").value.trim();const onchain=new Map();let before;
     for(let i=0;i<10;i++){const sigs=await rpcCall(url,"getSignaturesForAddress",[harness,{limit:1000,...(before?{before}:{})}]);sigs.forEach(s=>onchain.set(s.signature,s.memo??null));if(sigs.length<1000)break;before=sigs.at(-1).signature}
     let prev=lines[0]?.prev,policyHash;const results=[];
@@ -361,6 +362,9 @@ async function verifyAll(){
     state.results=results;state.agentBal=undefined;
     if(agent){try{const r=await rpcCall(url,"getTokenAccountsByOwner",[agent,{mint:state.mint||"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"},{encoding:"jsonParsed"}]);
       state.agentBal=r.value.reduce((s,a)=>s+Number(a.account.data.parsed.info.tokenAmount.uiAmountString||0),0)}catch{state.agentBal=null}}
+    state.allow=undefined;
+    if(state.treasury){try{const r=await rpcCall(url,"getTokenAccountsByOwner",[state.treasury,{mint:state.mint||"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"},{encoding:"jsonParsed"}]);
+      const info=r.value[0]?.account.data.parsed.info;state.allow={delegate:info?.delegate||null,left:Number(info?.delegatedAmount?.uiAmountString||0)}}catch{state.allow=null}}
     $("rows").classList.add("reveal");render();setTimeout(()=>$("rows").classList.remove("reveal"),1500);
     const bad=results.filter(r=>!r.ok).length;
     v.className="card verdict "+(bad?"bad":"");$("vicon").innerHTML=bad?BIG.bad:BIG.ok;
@@ -404,6 +408,10 @@ function render(){
     if(state.agentBal===null){$("bBal").textContent="unavailable";$("bText").textContent="Couldn't read the wallet from this RPC."}
     else if(state.agentBal!==undefined){$("bBal").innerHTML=`${state.agentBal.toFixed(2)} <small>USDC</small>`;
       $("bText").innerHTML=`The agent wallet <a href="${explorer("address",esc(state.agent))}" target="_blank" rel="noopener">${esc(short(state.agent,4,4))}</a> holds ${state.agentBal.toFixed(2)} USDC and no SOL. That balance is the hard ceiling: no prompt, bug or policy bypass can make it spend more.`}}
+  $("bAllowWrap").hidden=!state.treasury;
+  if(state.treasury){if(!state.allow){$("bAllow").textContent="unavailable";$("bAllowSub").textContent=""}
+    else if(state.allow.delegate&&state.allow.delegate===state.agent){$("bAllow").innerHTML=`${state.allow.left.toFixed(2)} <small>USDC left</small>`;$("bAllowSub").innerHTML=`SPL delegate: <a href="${explorer("address",esc(state.treasury))}" target="_blank" rel="noopener">treasury</a> → agent`}
+    else{$("bAllow").innerHTML=`<span style="color:var(--bad)">Revoked</span>`;$("bAllowSub").textContent="Any payment from the treasury fails on-chain"}}
   const names=["Intact","Chained","Policy","On-chain"];
   $("agg").innerHTML=names.map((nm,k)=>{const good=results.filter(r=>r.checks[k]?.ok).length;const all=results.length;const ok=good===all;
     return `<div><b><span class="st ${ok?"ok":"bad"}">${ICON[ok?"ok":"bad"]}</span>${nm}</b><span>${good} / ${all}</span></div>`}).join("");

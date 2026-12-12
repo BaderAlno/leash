@@ -6,8 +6,8 @@ import {
 } from "@solana/kit";
 import { getAddMemoInstruction } from "@solana-program/memo";
 import {
-  findAssociatedTokenPda, getCreateAssociatedTokenIdempotentInstructionAsync,
-  getTransferCheckedInstruction, TOKEN_PROGRAM_ADDRESS,
+  findAssociatedTokenPda, getApproveCheckedInstruction, getCreateAssociatedTokenIdempotentInstructionAsync,
+  getRevokeInstruction, getTransferCheckedInstruction, TOKEN_PROGRAM_ADDRESS,
 } from "@solana-program/token";
 import { MEMO_V3, RPC_URL, USDC_DECIMALS, USDC_MINT } from "./config.js";
 
@@ -79,6 +79,33 @@ export async function usdcTransferIx(from: TransactionSigner, to: Address, usdc:
     amount: BigInt(Math.round(usdc * 10 ** USDC_DECIMALS)),
     decimals: USDC_DECIMALS,
   });
+}
+
+const units = (usdc: number) => BigInt(Math.round(usdc * 10 ** USDC_DECIMALS));
+
+/** Spend-capped key: the treasury lets `delegate` move at most `usdc` from its USDC account. The token program enforces it. */
+export async function approveIx(owner: TransactionSigner, delegate: Address, usdc: number) {
+  return getApproveCheckedInstruction({ source: await usdcAta(owner.address), mint: MINT, delegate, owner, amount: units(usdc), decimals: USDC_DECIMALS });
+}
+
+/** Kill switch: removes the delegate's allowance in one instruction. */
+export async function revokeIx(owner: TransactionSigner) {
+  return getRevokeInstruction({ source: await usdcAta(owner.address), owner });
+}
+
+/** Transfer from `owner`'s USDC account signed by its delegate. Fails on-chain if it exceeds the allowance or was revoked. */
+export async function usdcDelegatedTransferIx(delegate: TransactionSigner, owner: Address, to: Address, usdc: number) {
+  return getTransferCheckedInstruction({
+    source: await usdcAta(owner), mint: MINT, destination: await usdcAta(to),
+    authority: delegate, amount: units(usdc), decimals: USDC_DECIMALS,
+  });
+}
+
+/** On-chain allowance state of an owner's USDC account. */
+export async function allowanceOf(owner: Address): Promise<{ delegate: string | null; remaining: number; balance: number }> {
+  const { value } = await retry429(async () => rpc.getAccountInfo(await usdcAta(owner), { encoding: "jsonParsed" }).send());
+  const info = (value?.data as { parsed?: { info?: { delegate?: string; delegatedAmount?: { uiAmountString?: string }; tokenAmount?: { uiAmountString?: string } } } })?.parsed?.info;
+  return { delegate: info?.delegate ?? null, remaining: Number(info?.delegatedAmount?.uiAmountString ?? 0), balance: Number(info?.tokenAmount?.uiAmountString ?? 0) };
 }
 
 export async function usdcBalance(owner: Address): Promise<number> {
