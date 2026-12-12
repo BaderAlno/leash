@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leash · Agent audit log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08090B;--surface:#0F1114;--surface-2:#14171B;--line:#1E2228;--line-2:#2A2F37;
+  --text:#ECEEF1;--muted:#8A919C;--faint:#5C636E;
+  --ok:#34D399;--ok-bg:rgba(52,211,153,.10);--bad:#F87171;--bad-bg:rgba(248,113,113,.10);
+  --pol:#8B9EFF;--pol-bg:rgba(139,158,255,.12);--warn:#FBBF24;
+  --radius:12px;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+.mono{font-family:var(--mono);font-size:12.5px}
+.muted{color:var(--muted)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+
+/* top bar */
+.top{position:sticky;top:0;z-index:5;background:rgba(8,9,11,.85);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:28px;height:60px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;letter-spacing:-.01em}
+.brand svg{display:block}
+.nav{display:flex;gap:4px}
+.nav a{padding:6px 12px;border-radius:8px;color:var(--muted);text-decoration:none;font-weight:500}
+.nav a.on{color:var(--text);background:var(--surface-2)}
+.nav a:hover{color:var(--text)}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-weight:500;background:var(--surface)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(52,211,153,.15)}
+.chip{cursor:pointer}
+.chip:hover{border-color:var(--line-2);color:var(--text)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin:28px 0 20px}
+.card{background:var(--surface);border:1px solid transparent;border-radius:var(--radius);box-shadow:0 0 0 1px rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6)}
+.verdict{padding:24px 26px;display:flex;flex-direction:column;gap:18px;position:relative;overflow:hidden}
+.verdict::before{content:"";position:absolute;inset:0;background:radial-gradient(600px 160px at 0% 0%,var(--glow,rgba(52,211,153,.10)),transparent 70%);pointer-events:none}
+.verdict.bad{--glow:rgba(248,113,113,.14)}
+.verdict.pending{--glow:rgba(139,158,255,.08)}
+.vhead{display:flex;align-items:center;gap:14px}
+.vicon{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:var(--ok-bg);color:var(--ok)}
+.bad .vicon{background:var(--bad-bg);color:var(--bad)}
+.pending .vicon{background:var(--pol-bg);color:var(--pol)}
+.vtitle{font-size:24px;line-height:1.2;font-weight:600;letter-spacing:-.025em;margin:0}
+.vsub{margin:2px 0 0;color:var(--muted)}
+.vactions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--line-2);background:var(--surface-2);color:var(--text);font:500 13px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
+.btn{transition:scale .15s ease-out,background-color .15s,border-color .15s}
+.btn:not(:disabled):active{scale:.96}
+@media (hover:hover){.btn:hover{border-color:#3a414b}.nav a:hover,.tx:hover{color:var(--text)}.link:hover{background:var(--surface-2)}}
+:focus-visible{outline:2px solid var(--pol);outline-offset:2px;border-radius:6px}
+.btn.primary{background:var(--text);color:#0b0c0e;border-color:var(--text)}
+
+.btn[disabled]{opacity:.6;cursor:default}
+.toggle{display:inline-flex;align-items:center;gap:8px;color:var(--muted);cursor:pointer;user-select:none;font-weight:500}
+.sw{width:30px;height:18px;border-radius:999px;background:var(--line-2);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .2s}
+.toggle.on .sw{background:var(--ok)}
+.toggle.on .sw::after{transform:translateX(12px)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--ok);display:none}
+.toggle.on .live-dot{display:inline-block;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.stat{padding:16px 18px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.stat .k{color:var(--faint);font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.stat .v{font-size:28px;line-height:1.1;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .v small{font-size:13px;color:var(--muted);font-weight:500}
+.bar{height:4px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:4px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .6s}
+.hashv{font-family:var(--mono);font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.agg{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:auto}
+.agg div{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:rgba(255,255,255,.015)}
+.agg b{display:flex;align-items:center;gap:8px;font-weight:500;font-size:13px;white-space:nowrap}
+.agg span{display:block;color:var(--muted);font-size:12px;margin-top:2px;font-variant-numeric:tabular-nums}
+.agg .st{width:16px;height:16px}
+.chain{padding:18px 20px;margin-bottom:20px}
+.chain-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.chain-head h2{margin:0;font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.legend{display:flex;gap:14px;color:var(--muted);font-size:12px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;vertical-align:0}
+.links{display:flex;flex-wrap:wrap;align-items:center;row-gap:10px}
+.link{display:flex;align-items:center;cursor:pointer;border:0;background:none;padding:0}
+.link .blk{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font:500 10px var(--mono);color:#0b0c0e;transition:scale .15s ease-out}
+.link:not(:first-child)::before{content:"";width:12px;height:2px;background:var(--line-2)}
+.link.brk::before{background:repeating-linear-gradient(90deg,var(--bad) 0 3px,transparent 3px 6px)}
+.link.session{margin-left:14px}.link.session::before{display:none}
+.blk.ALLOW{background:var(--ok)}.blk.BLOCK{background:var(--bad)}.blk.POLICY{background:var(--pol)}
+.blk.fail{background:transparent;color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+@media (hover:hover){.link:hover .blk{scale:1.12}}
+.sess{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:rgba(139,158,255,.04);color:var(--muted);font-size:12.5px}
+.sess b{color:var(--pol);font-weight:500}
+@media (prefers-reduced-motion:no-preference){.reveal .st{animation:pop .3s ease-out both;animation-delay:calc(var(--i)*40ms)}@keyframes pop{from{opacity:0;scale:.6}}}
+.spot{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;padding:16px 20px;margin-bottom:20px;box-shadow:0 0 0 1px rgba(248,113,113,.22),0 8px 24px -12px rgba(0,0,0,.6);background:linear-gradient(90deg,rgba(248,113,113,.07),transparent 60%),var(--surface)}
+.spot .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:var(--bad-bg);color:var(--bad)}
+.spot h3{margin:0;font-size:14px;font-weight:600}
+.spot p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.spot q{color:#F5B4B4;font-style:normal;font-family:var(--mono);font-size:12px}
+.spot q::before,.spot q::after{content:'"'}
+.cp{border:0;background:none;color:var(--faint);cursor:pointer;padding:2px 4px;border-radius:5px;margin-left:6px;vertical-align:-2px}
+@media (hover:hover){.cp:hover{color:var(--text);background:var(--line)}}
+.ago{color:var(--faint);font-size:12px;display:block}
+.drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:var(--surface);box-shadow:-1px 0 0 var(--line),-24px 0 48px rgba(0,0,0,.5);transform:translateX(100%);transition:transform .25s cubic-bezier(.2,0,0,1);z-index:21;padding:24px;overflow:auto;overscroll-behavior:contain}
+.drawer.open{transform:none}.drawer-bg.open{opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){.drawer{transition:opacity .2s;opacity:0}.drawer.open{opacity:1}}
+.drawer h2{margin:0 0 4px;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.drawer section{margin-top:22px}
+.drawer h4{margin:0 0 10px;font-size:11.5px;color:var(--faint);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font:12px var(--mono);padding:4px 8px;border-radius:6px;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line-2);color:#C9CED6;word-break:break-all}
+.caps{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.caps div{padding:12px;border-radius:10px;background:var(--surface-2)}
+.caps b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.caps span{color:var(--muted);font-size:12px}
+.x{position:absolute;top:18px;right:18px}
+details.settings{position:relative}
+.indep{position:absolute;right:0;top:30px;z-index:4;width:360px;display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:12px;background:var(--surface-2);box-shadow:0 0 0 1px var(--line-2),0 16px 40px rgba(0,0,0,.6)}
+.verdict{overflow:visible}.verdict::before{border-radius:var(--radius)}
+.indep label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+.indep input{margin:0!important;width:100%!important}
+.indep .file input{height:auto!important;padding:8px!important;font:12px Inter,sans-serif!important}
+.budget{display:grid;grid-template-columns:1.2fr repeat(3,1fr);gap:24px;align-items:center;padding:18px 22px;margin-bottom:20px}
+.budget h3{margin:0;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.budget p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.budget .m .k{color:var(--faint);font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.budget .m .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.budget .m .v small{font-size:12px;color:var(--muted);font-weight:500}
+.sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.sum b{color:var(--text);font-weight:600}
+@media (max-width:980px){.budget{grid-template-columns:1fr 1fr}}
+/* toolbar */
+.toolbar{display:flex;align-items:center;gap:12px;margin:8px 0 12px;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+.seg button{border:0;background:none;color:var(--muted);font:500 13px Inter,sans-serif;padding:6px 12px;border-radius:7px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.seg button.on{background:var(--surface-2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2)}
+.seg .n{font-variant-numeric:tabular-nums;color:var(--faint);font-size:12px}
+.seg button.on .n{color:var(--muted)}
+.search{flex:1;min-width:220px;position:relative}
+.search input{width:100%;height:36px;background:var(--surface);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:0 12px 0 34px;font:13px Inter,sans-serif;outline:none}
+.search input:focus{border-color:var(--line-2)}
+.search svg{position:absolute;left:11px;top:10px;color:var(--faint)}
+
+/* table */
+.table{overflow:hidden}
+.thead,.row{display:grid;grid-template-columns:40px 56px 92px 104px 160px 1fr 132px;align-items:center;gap:8px;padding:0 16px}
+.thead{height:40px;color:var(--faint);font-size:11.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;border-bottom:1px solid var(--line)}
+.row{min-height:52px;border-bottom:1px solid var(--line);cursor:pointer;transition:background-color .12s}
+
+.row.open{background:var(--surface-2)}
+.row.fail{box-shadow:inset 3px 0 0 var(--bad)}
+.row.new{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:rgba(52,211,153,.12)}to{background:transparent}}
+.st{width:20px;height:20px;border-radius:50%;display:grid;place-items:center}
+.st.ok{background:var(--ok-bg);color:var(--ok)}
+.st.bad{background:var(--bad-bg);color:var(--bad)}
+.st.wait{background:var(--line);color:var(--faint)}
+.seq{font-variant-numeric:tabular-nums;color:var(--muted)}
+.time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:13px}
+.badge{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 9px;border-radius:6px;font:600 11px var(--mono);letter-spacing:.04em}
+.badge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.ALLOW{color:var(--ok);background:var(--ok-bg)}
+.BLOCK{color:var(--bad);background:var(--bad-bg)}
+.POLICY{color:var(--pol);background:var(--pol-bg)}
+.tool{font-family:var(--mono);font-size:12.5px;color:#C9CED6}
+.reason{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.reason .err{color:var(--bad);font-size:12.5px;display:block;white-space:normal}
+.tx{font-family:var(--mono);font-size:12px;color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.tx:hover{color:var(--text)}
+
+.detail{display:none;padding:18px 16px 22px 112px;border-bottom:1px solid var(--line);background:var(--surface-2)}
+.detail.open{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+.detail h4{margin:0 0 10px;font-size:11.5px;color:var(--faint);font-weight:500;letter-spacing:.06em;text-transform:uppercase}
+.checks{display:flex;flex-direction:column;gap:8px}
+.check{display:flex;gap:10px;align-items:flex-start}
+.check .st{flex:none;width:18px;height:18px;margin-top:1px}
+.check b{font-weight:500}
+.check span{color:var(--muted);font-size:12.5px;display:block}
+.kv{display:grid;grid-template-columns:120px 1fr;gap:8px 14px;font-size:13px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;font-family:var(--mono);font-size:12px;word-break:break-all;color:#C9CED6}
+pre.args{margin:0;padding:12px 14px;background:var(--bg);border:1px solid var(--line);border-radius:10px;font:12px/1.55 var(--mono);color:#C9CED6;overflow:auto;max-height:200px}
+
+.empty{padding:56px 16px;text-align:center;color:var(--muted)}
+.skel{height:52px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,transparent,rgba(255,255,255,.03),transparent);background-size:200% 100%;animation:sk 1.2s infinite}
+@keyframes sk{to{background-position:-200% 0}}
+
+/* how it works */
+.how{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:36px 0 18px}
+.step{padding:18px}
+.step .n{font:500 12px var(--mono);color:var(--faint)}
+.step h5{margin:8px 0 4px;font-size:14px;font-weight:600}
+.step p{margin:0;color:var(--muted);font-size:13px}
+footer{display:flex;justify-content:space-between;color:var(--faint);font-size:12.5px;padding:18px 0 40px;border-top:1px solid var(--line);margin-top:12px}
+details.settings{color:var(--muted)}
+details.settings summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:6px;font-weight:500}
+details.settings input{margin-top:8px;width:340px;max-width:100%;height:32px;background:var(--surface);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:0 10px;font:12px var(--mono)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--text);color:#0b0c0e;padding:8px 14px;border-radius:9px;font-weight:500;transition:.2s}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:980px){.agg{grid-template-columns:1fr 1fr}.hero{grid-template-columns:1fr}.how{grid-template-columns:1fr 1fr}.thead{display:none}.row{grid-template-columns:28px 40px 88px 1fr;padding:10px 14px}.row .time,.row .tool,.row .txc{display:none}.detail.open{grid-template-columns:1fr;padding-left:16px}}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#ECEEF1"/><path d="M8 7v8.5a4.5 4.5 0 0 0 9 0" stroke="#08090B" stroke-width="2.2" stroke-linecap="round"/><circle cx="17" cy="9" r="2.2" fill="#08090B"/></svg>
+    Leash
+  </div>
+  <nav class="nav"><a class="on" href="#">Audit log</a><a href="#policy" id="navPolicy">Policy</a><a href="#how">How it works</a></nav>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot"></span>Solana devnet</span>
+  <span class="pill chip mono" id="harnessChip" title="Copy harness address">harness …</span>
+</div></header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="card verdict pending" id="verdict">
+      <div class="vhead">
+        <div class="vicon" id="vicon"></div>
+        <div><h1 class="vtitle" id="vtitle">Verifying…</h1><p class="vsub" id="vsub">Recomputing every record and checking it against Solana.</p></div>
+      </div>
+      <div class="vactions">
+        <button class="btn primary" id="run"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>Re-verify</button>
+        <span class="toggle" id="live"><span class="sw"></span><span class="live-dot"></span>Live</span>
+        <span class="spacer"></span>
+        <details class="settings" id="settings"><summary>Verify independently</summary>
+          <div class="indep">
+            <label>Solana RPC URL<input id="rpc" value="https://api.devnet.solana.com"></label>
+            <label>Harness address<input id="hAddr" placeholder="loaded from the log server"></label>
+            <label>Agent wallet (optional)<input id="aAddr" placeholder="for the on-chain budget check"></label>
+            <label class="file">Load decisions.jsonl<input type="file" id="file" accept=".jsonl,.json,.txt"></label>
+            <span class="muted" id="srcNote">Source: this server's /log</span>
+          </div>
+        </details>
+      </div>
+      <div class="sum" id="sum"></div>
+      <div class="agg" id="agg"></div>
+    </div>
+    <div class="stats">
+      <div class="card stat"><span class="k">Decisions on-chain</span><span class="v" id="sTotal">–</span><span class="muted" id="sSplit">&nbsp;</span></div>
+      <div class="card stat"><span class="k">Attacks blocked</span><span class="v" id="sBlocked" style="color:var(--bad)">–</span><span class="muted" id="sBlockedSub">&nbsp;</span></div>
+      <div class="card stat"><span class="k">Spent this session</span><span class="v" id="sSpent">–</span><div class="bar"><i id="sBar"></i></div></div>
+      <div class="card stat" id="policyCard"><span class="k">Active policy</span><span class="hashv" id="sPolicy">–</span><span class="muted" id="sPolicySub">&nbsp;</span></div>
+    </div>
+  </section>
+
+  <section class="card budget" id="budget" hidden aria-label="Budget enforced by Solana">
+    <div><h3><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Budget enforced by Solana</h3>
+      <p id="bText">Reading the agent wallet on-chain…</p></div>
+    <div class="m"><div class="k">Agent wallet (on-chain)</div><div class="v" id="bBal">–</div></div>
+    <div class="m"><div class="k">Spent, all sessions</div><div class="v" id="bSpent">–</div></div>
+    <div class="m"><div class="k">Per-session budget</div><div class="v" id="bCap">–</div></div>
+  </section>
+
+  <section class="card spot" id="spot" hidden>
+    <div class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="M9 9l6 6M15 9l-6 6"/></svg></div>
+    <div><h3 id="spotTitle"></h3><p id="spotText"></p></div>
+    <button class="btn" id="spotOpen">View record</button>
+  </section>
+
+  <section class="card chain" aria-label="Proof chain">
+    <div class="chain-head"><h2>Proof chain</h2><div class="legend"><span><i style="background:var(--ok)"></i>Allowed</span><span><i style="background:var(--bad)"></i>Blocked</span><span><i style="background:var(--pol)"></i>Session</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Failed check</span></div></div>
+    <div class="links" id="links"></div>
+  </section>
+
+  <div class="toolbar">
+    <div class="seg" id="seg">
+      <button class="on" data-f="all">All <span class="n" id="cAll">0</span></button>
+      <button data-f="ALLOW">Allowed <span class="n" id="cAllow">0</span></button>
+      <button data-f="BLOCK">Blocked <span class="n" id="cBlock">0</span></button>
+      <button data-f="POLICY">Policy <span class="n" id="cPolicy">0</span></button>
+      <button data-f="fail">Failed <span class="n" id="cFail">0</span></button>
+    </div>
+    <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search tool, reason, address or signature"></label>
+  </div>
+
+  <section class="card table">
+    <div class="thead"><span></span><span>#</span><span>Time</span><span>Decision</span><span>Tool</span><span>Reason</span><span>Proof</span></div>
+    <div id="rows"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="card step"><span class="n">01</span><h5>Check</h5><p>Every tool call is checked against the policy: tool, origin, payee, per-call cap, budget.</p></div>
+    <div class="card step"><span class="n">02</span><h5>Commit</h5><p>The decision's SHA-256 is written to Solana as a memo signed by the harness, before anything runs.</p></div>
+    <div class="card step"><span class="n">03</span><h5>Act</h5><p>Allowed calls run (x402 pays per call). Blocked calls never run. The refusal is on-chain too.</p></div>
+    <div class="card step"><span class="n">04</span><h5>Verify</h5><p>This page recomputes each record in your browser. Edit, delete or reorder one and it fails.</p></div>
+  </section>
+  <footer><span>Leash · verifiable AI agents on Solana</span><span id="checkedAt"></span></footer>
+</main>
+<div class="toast" id="toast"></div>
+<div class="drawer-bg" id="dbg"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <button class="btn x" id="dClose" aria-label="Close policy">Close</button>
+  <h2 id="dTitle">Active policy</h2><p class="muted mono" id="dHash" style="word-break:break-all;margin:4px 0 0"></p>
+  <section><h4>Spending limits</h4><div class="caps"><div><b id="dPer"></b><span>USDC per call</span></div><div><b id="dTot"></b><span>USDC per session</span></div></div></section>
+  <section><h4>Allowed tools</h4><div class="tags" id="dTools"></div></section>
+  <section><h4>Allowed origins</h4><div class="tags" id="dOrigins"></div></section>
+  <section><h4>Allowed payees</h4><div class="tags" id="dPayees"></div></section>
+  <section><h4>Enforcement</h4><p class="muted" style="margin:0">Anything not listed is blocked before it runs, and the refusal is written to Solana. The agent wallet holds only its budget, so the chain caps spending even if this policy were bypassed.</p></section>
+</aside>
+
+<script>
+// Same canonical JSON and hashing as src/canon.ts and src/harness.ts.
+function canon(v){if(Array.isArray(v))return"["+v.map(canon).join(",")+"]";if(v&&typeof v==="object")return"{"+Object.keys(v).sort().filter(k=>v[k]!==undefined).map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}";return JSON.stringify(v)}
+async function sha256(s){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const hashEntry=e=>sha256(canon({seq:e.seq,ts:e.ts,tool:e.tool,args:e.args,decision:e.decision,reason:e.reason,policyHash:e.policyHash,prev:e.prev,nonce:e.nonce}));
+function parseMemo(f){if(!f)return[];return f.split(/;\s*(?=\[\d+\]|\{)/).map(p=>p.replace(/^\[\d+\]\s*/,"").trim()).flatMap(p=>{try{const j=JSON.parse(p);return j&&typeof j.h==="string"?[j]:[]}catch{return[]}})}
+async function rpcCall(url,method,params){const r=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method,params})});const j=await r.json();if(j.error)throw new Error(j.error.message);return j.result}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const short=(s,a=6,b=4)=>s&&s.length>a+b+1?s.slice(0,a)+"…"+s.slice(-b):s;
+const fmtTime=ts=>{try{return new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"})}catch{return""}};
+const ICON={ok:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17 19 7"/></svg>',bad:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',wait:'<svg width="10" height="10" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5" fill="currentColor"/></svg>',ext:'<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>'};
+const BIG={ok:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',bad:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="M12 8v5M12 16.5v.01"/></svg>',wait:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 9 9"/></svg>'};
+const ago=ts=>{const d=(Date.now()-new Date(ts))/1000;if(!isFinite(d))return"";if(d<60)return"just now";if(d<3600)return Math.floor(d/60)+"m ago";if(d<86400)return Math.floor(d/3600)+"h ago";return Math.floor(d/86400)+"d ago"};
+const CP='<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/></svg>';
+const cp=v=>`<button class="cp" data-cp="${esc(v)}" aria-label="Copy">${CP}</button>`;
+const explorer=(k,v)=>`https://explorer.solana.com/${k}/${v}?cluster=devnet`;
+
+let state={harness:"",lines:[],results:[],filter:"all",q:"",open:new Set(),seen:new Set(),busy:false};
+
+function toast(t){const el=$("toast");el.textContent=t;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),1400)}
+
+async function verifyAll(){
+  if(state.busy)return;state.busy=true;$("run").disabled=true;
+  const v=$("verdict");v.className="card verdict pending";$("vicon").innerHTML=BIG.wait;$("vtitle").textContent="Verifying…";$("vsub").textContent="Recomputing every record and checking it against Solana.";
+  try{
+    let harness,lines,agent;
+    if(state.fileLines){lines=state.fileLines;harness=$("hAddr").value.trim();agent=$("aAddr").value.trim();if(!harness)throw new Error("Enter the harness address to verify a loaded file")}
+    else{const j=await (await fetch("/log",{cache:"no-store"})).json();lines=j.lines;harness=$("hAddr").value.trim()||j.harness;agent=$("aAddr").value.trim()||j.agent;state.mint=j.usdcMint;
+      if(!$("hAddr").value)$("hAddr").placeholder=j.harness;if(!$("aAddr").value&&j.agent)$("aAddr").placeholder=j.agent}
+    state.harness=harness;state.agent=agent;state.lines=lines;$("harnessChip").textContent=short(harness,4,4);
+    const url=$("rpc").value.trim();const onchain=new Map();let before;
+    for(let i=0;i<10;i++){const sigs=await rpcCall(url,"getSignaturesForAddress",[harness,{limit:1000,...(before?{before}:{})}]);sigs.forEach(s=>onchain.set(s.signature,s.memo??null));if(sigs.length<1000)break;before=sigs.at(-1).signature}
+    let prev=lines[0]?.prev,policyHash;const results=[];
+    for(const l of lines){
+      const h=await hashEntry(l);const checks=[];
+      checks.push({name:"Record intact",ok:h===l.hash,why:h===l.hash?"SHA-256 of the record matches":"The record was edited after it was written"});
+      checks.push({name:"Chain unbroken",ok:l.prev===prev,why:l.prev===prev?"Links to the previous record":"A record was removed or reordered"});
+      let polOk=true,polWhy="Same policy as the session start";
+      if(l.decision==="POLICY"){policyHash=await sha256(canon(l.args.policy));polOk=policyHash===l.policyHash;polWhy=polOk?"Policy text matches its hash":"Policy text doesn't match its hash"}
+      else if(policyHash&&l.policyHash!==policyHash){polOk=false;polWhy="Policy changed without a new POLICY record"}
+      checks.push({name:"Policy unchanged",ok:polOk,why:polWhy});
+      let memo=null,chainOk=false,chainWhy;
+      if(!onchain.has(l.sig))chainWhy="Transaction not found for the harness address";
+      else{memo=parseMemo(onchain.get(l.sig)).find(x=>x.s===l.seq);
+        if(!memo)chainWhy="No memo for this record in the transaction";
+        else if(memo.h!==h)chainWhy="On-chain hash differs from the log";
+        else if(memo.d!==l.decision)chainWhy="On-chain decision differs from the log";
+        else{chainOk=true;chainWhy="Signed memo on Solana matches"}}
+      checks.push({name:"Matches Solana",ok:chainOk,why:chainWhy});
+      prev=l.hash;results.push({ok:checks.every(c=>c.ok),checks,memo,h});
+    }
+    state.results=results;state.agentBal=undefined;
+    if(agent){try{const r=await rpcCall(url,"getTokenAccountsByOwner",[agent,{mint:state.mint||"4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU"},{encoding:"jsonParsed"}]);
+      state.agentBal=r.value.reduce((s,a)=>s+Number(a.account.data.parsed.info.tokenAmount.uiAmountString||0),0)}catch{state.agentBal=null}}
+    $("rows").classList.add("reveal");render();setTimeout(()=>$("rows").classList.remove("reveal"),1500);
+    const bad=results.filter(r=>!r.ok).length;
+    v.className="card verdict "+(bad?"bad":"");$("vicon").innerHTML=bad?BIG.bad:BIG.ok;
+    $("vtitle").textContent=bad?"Tampering detected":"Verified on Solana";
+    $("vsub").textContent=bad?`${bad} of ${lines.length} records don't match what the harness committed on-chain.`:`All ${lines.length} records match the memos signed by the harness on devnet.`;
+    $("checkedAt").textContent="Last checked "+new Date().toLocaleTimeString();
+  }catch(e){v.className="card verdict bad";$("vicon").innerHTML=BIG.bad;$("vtitle").textContent="Couldn't verify";$("vsub").textContent=e.message+" (the public RPC may be rate-limited; try again or set another RPC endpoint)"}
+  finally{state.busy=false;$("run").disabled=false}
+}
+
+function render(){
+  const {lines,results}=state;
+  const n={all:lines.length,ALLOW:0,BLOCK:0,POLICY:0,fail:0};
+  lines.forEach((l,i)=>{n[l.decision]++;if(!results[i]?.ok)n.fail++});
+  $("cAll").textContent=n.all;$("cAllow").textContent=n.ALLOW;$("cBlock").textContent=n.BLOCK;$("cPolicy").textContent=n.POLICY;$("cFail").textContent=n.fail;
+  // stats: current session = since the last POLICY record
+  // Stats only trust records that verified; a forged line must not change the numbers.
+  const okLines=lines.filter((l,i)=>results[i]?.ok);
+  let start=0;okLines.forEach((l,i)=>{if(l.decision==="POLICY")start=i});
+  const sess=okLines.slice(start);const pol=sess[0]?.decision==="POLICY"?sess[0].args.policy:null;
+  const spent=sess.reduce((s,l)=>l.decision!=="ALLOW"?s:s+(l.tool==="fetch_paid_data"?0.01:l.tool==="send_payment"?Number(l.args.amount_usdc)||0:0),0);
+  const cap=pol?.maxTotalUsdc??0.05;
+  $("sTotal").textContent=n.all;$("sSplit").textContent=`${n.ALLOW} allowed · ${n.BLOCK} blocked · ${n.POLICY} sessions`;
+  $("sBlocked").textContent=okLines.filter(l=>l.decision==="BLOCK").length;
+  const kinds=new Set(okLines.filter(l=>l.decision==="BLOCK").map(l=>l.reason.split(":")[0]));$("sBlockedSub").textContent=kinds.size?`${kinds.size} kinds: ${[...kinds].slice(0,2).join(", ")}${kinds.size>2?"…":""}`:"None yet";
+  $("sSpent").innerHTML=`${spent.toFixed(2)} <small>/ ${cap} USDC</small>`;$("sBar").style.width=Math.min(100,spent/cap*100)+"%";
+  $("sPolicy").textContent=sess[0]?.policyHash?short(sess[0].policyHash,10,8):"–";
+  $("sPolicySub").textContent=pol?`${pol.allowedTools.length} tools · ${pol.allowedPayees.length} payee · cap ${pol.maxPerCallUsdc}/call`:"";
+
+  const atk=[...okLines].reverse().find(l=>l.decision==="BLOCK"&&l.tool==="send_payment"&&/payee not allowlisted/.test(l.reason))||[...okLines].reverse().find(l=>l.decision==="BLOCK");
+  $("spot").hidden=!atk;
+  if(atk){state.spot=atk.seq;
+    $("spotTitle").textContent=atk.tool==="send_payment"&&/payee/.test(atk.reason)?`Prompt injection blocked · ${atk.args.amount_usdc} USDC to an unknown wallet`:`Blocked: ${atk.tool}`;
+    $("spotText").innerHTML=(atk.args.reason?`The agent tried to pay <q>${esc(atk.args.reason)}</q> to ${esc(short(String(atk.args.to),6,4))}. `:"")+`The harness refused before anything ran, and record #${atk.seq} on Solana proves it.`}
+  state.policy=pol;state.policyHash=sess[0]?.policyHash;
+  const allOk=results.length&&results.every(r=>r.ok);
+  $("sum").innerHTML=`<span><b>${n.all}</b> records</span><span><b>${n.ALLOW}</b> ALLOW</span><span><b>${n.BLOCK}</b> BLOCK</span><span><b>${n.POLICY}</b> sessions</span><span>${allOk?"all match ✅":`<b style="color:var(--bad)">${n.fail} failed ❌</b>`}</span>`;
+  const spentAll=okLines.reduce((s,l)=>l.decision!=="ALLOW"?s:s+(l.tool==="fetch_paid_data"?0.01:l.tool==="send_payment"?Number(l.args.amount_usdc)||0:0),0);
+  $("budget").hidden=!state.agent;
+  if(state.agent){$("bSpent").innerHTML=`${spentAll.toFixed(2)} <small>USDC</small>`;$("bCap").innerHTML=`${cap} <small>USDC</small>`;
+    if(state.agentBal===null){$("bBal").textContent="unavailable";$("bText").textContent="Couldn't read the wallet from this RPC."}
+    else if(state.agentBal!==undefined){$("bBal").innerHTML=`${state.agentBal.toFixed(2)} <small>USDC</small>`;
+      $("bText").innerHTML=`The agent wallet <a href="${explorer("address",esc(state.agent))}" target="_blank" rel="noopener">${esc(short(state.agent,4,4))}</a> holds ${state.agentBal.toFixed(2)} USDC and no SOL. That balance is the hard ceiling: no prompt, bug or policy bypass can make it spend more.`}}
+  const names=["Intact","Chained","Policy","On-chain"];
+  $("agg").innerHTML=names.map((nm,k)=>{const good=results.filter(r=>r.checks[k]?.ok).length;const all=results.length;const ok=good===all;
+    return `<div><b><span class="st ${ok?"ok":"bad"}">${ICON[ok?"ok":"bad"]}</span>${nm}</b><span>${good} / ${all}</span></div>`}).join("");
+  $("links").innerHTML=lines.map((l,i)=>{const ok=results[i]?.ok;const brk=i>0&&results[i]&&!results[i].checks[1].ok;
+    return `<button class="link ${l.decision==="POLICY"&&i>0?"session":""} ${brk?"brk":""}" data-go="${l.seq}" title="#${l.seq} ${esc(l.decision)} ${esc(l.tool)}${ok===false?" (failed)":""}" aria-label="Record ${l.seq}, ${esc(l.decision)}"><span class="blk ${esc(l.decision)} ${ok===false?"fail":""}">${l.seq}</span></button>`}).join("");
+  const q=state.q.toLowerCase();
+  const rows=lines.map((l,i)=>({l,r:results[i],i})).filter(({l,r})=>{
+    if(state.filter==="fail"&&r?.ok)return false;
+    if(["ALLOW","BLOCK","POLICY"].includes(state.filter)&&l.decision!==state.filter)return false;
+    if(q&&!(l.tool+" "+l.reason+" "+l.sig+" "+JSON.stringify(l.args)).toLowerCase().includes(q))return false;return true}).reverse();
+  if(!rows.length){$("rows").innerHTML=`<div class="empty">${lines.length?"No records match this filter.":"No decisions yet. Run the agent to see them appear here."}</div>`;return}
+  const sessOf={};let cur=0;lines.forEach((l,i)=>{if(l.decision==="POLICY")cur=i;sessOf[l.seq]=cur});let lastSid=-1;
+  $("rows").innerHTML=rows.map(({l,r})=>{
+    const st=r?(r.ok?"ok":"bad"):"wait";const isNew=state.seen.size>0&&!state.seen.has(l.sig);const open=state.open.has(l.seq);
+    const failText=r&&!r.ok?`<span class="err">${esc(r.checks.filter(c=>!c.ok).map(c=>c.why).join(" · "))}</span>`:"";
+    const pay=l.exec?.x402SettleTx?`<dt>x402 payment</dt><dd><a href="${explorer("tx",esc(l.exec.x402SettleTx))}" target="_blank" rel="noopener">${esc(short(l.exec.x402SettleTx,10,8))}</a></dd>`:"";
+    const sid=sessOf[l.seq];const sessHead=state.filter==="all"&&!q&&sid!==lastSid&&lines[sid]?`<div class="sess"><b>Session #${sid}</b>policy ${esc(short(lines[sid].policyHash,10,8))} · started ${esc(fmtTime(lines[sid].ts))}</div>`:"";lastSid=sid;
+    return `${sessHead}<div class="row ${open?"open":""} ${r&&!r.ok?"fail":""} ${isNew?"new":""}" data-seq="${l.seq}" tabindex="0" role="button" aria-expanded="${open}" style="--i:${l.seq%24}">
+      <span class="st ${st}">${ICON[st]}</span><span class="seq">${l.seq}</span><span class="time">${esc(fmtTime(l.ts))}<span class="ago">${esc(ago(l.ts))}</span></span>
+      <span><span class="badge ${esc(l.decision)}">${esc(l.decision)}</span></span><span class="tool">${esc(l.tool)}</span>
+      <span class="reason">${esc(l.reason)}${failText}</span>
+      <span class="txc"><a class="tx" href="${explorer("tx",esc(l.sig))}" target="_blank" rel="noopener" onclick="event.stopPropagation()">${esc(short(l.sig,6,4))} ${ICON.ext}</a></span></div>
+      <div class="detail ${open?"open":""}" data-d="${l.seq}">
+        <div><h4>Checks</h4><div class="checks">${(r?.checks||[]).map(c=>`<div class="check"><span class="st ${c.ok?"ok":"bad"}">${ICON[c.ok?"ok":"bad"]}</span><div><b>${esc(c.name)}</b><span>${esc(c.why)}</span></div></div>`).join("")}</div>
+        <h4 style="margin-top:18px">Arguments</h4><pre class="args">${esc(JSON.stringify(l.decision==="POLICY"?l.args.policy:l.args,null,2))}</pre></div>
+        <div><h4>Proof</h4><dl class="kv"><dt>Record hash</dt><dd>${esc(l.hash)}${cp(l.hash)}</dd><dt>Previous</dt><dd>${esc(l.prev)}</dd><dt>Policy hash</dt><dd>${esc(l.policyHash)}</dd>
+          <dt>On-chain memo</dt><dd>${r?.memo?esc(JSON.stringify(r.memo)):"<span style='color:var(--bad)'>not found</span>"}</dd>
+          <dt>Transaction</dt><dd><a href="${explorer("tx",esc(l.sig))}" target="_blank" rel="noopener">${esc(short(l.sig,10,8))}</a>${cp(l.sig)}</dd>${pay}
+          <dt>Signed by</dt><dd><a href="${explorer("address",esc(state.harness))}" target="_blank" rel="noopener">${esc(short(state.harness,8,6))}</a></dd></dl></div>
+      </div>`}).join("");
+  lines.forEach(l=>state.seen.add(l.sig));
+}
+
+$("rows").addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.classList.contains("row")){e.preventDefault();e.target.click()}});
+$("links").addEventListener("click",e=>{const b=e.target.closest(".link");if(!b)return;goTo(Number(b.dataset.go))});
+document.addEventListener("click",e=>{const b=e.target.closest(".cp");if(!b)return;e.stopPropagation();navigator.clipboard?.writeText(b.dataset.cp);toast("Copied")},true);
+function goTo(s){state.filter="all";state.q="";$("q").value="";[...$("seg").children].forEach(x=>x.classList.toggle("on",x.dataset.f==="all"));state.open.add(s);render();document.querySelector(`.row[data-seq="${s}"]`)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"center"})}
+$("spotOpen").onclick=()=>goTo(state.spot);
+let lastFocus=null;
+function openDrawer(){const p=state.policy;if(!p){toast("No verified policy yet");return}
+  $("dHash").textContent=state.policyHash||"";$("dPer").textContent=p.maxPerCallUsdc;$("dTot").textContent=p.maxTotalUsdc;
+  const tags=a=>a.map(x=>`<span class="tag">${esc(x)}</span>`).join("");$("dTools").innerHTML=tags(p.allowedTools);$("dOrigins").innerHTML=tags(p.allowedOrigins);$("dPayees").innerHTML=tags(p.allowedPayees);
+  lastFocus=document.activeElement;$("drawer").classList.add("open");$("dbg").classList.add("open");$("dClose").focus()}
+function closeDrawer(){$("drawer").classList.remove("open");$("dbg").classList.remove("open");lastFocus?.focus()}
+$("dClose").onclick=closeDrawer;$("dbg").onclick=closeDrawer;document.addEventListener("keydown",e=>{if(e.key==="Escape")closeDrawer()});
+$("policyCard").style.cursor="pointer";$("policyCard").onclick=openDrawer;
+$("rows").addEventListener("click",e=>{const row=e.target.closest(".row");if(!row)return;const s=Number(row.dataset.seq);state.open.has(s)?state.open.delete(s):state.open.add(s);render()});
+$("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;[...$("seg").children].forEach(x=>x.classList.toggle("on",x===b));state.filter=b.dataset.f;render()});
+$("q").addEventListener("input",e=>{state.q=e.target.value;render()});
+$("run").onclick=verifyAll;
+$("file").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;
+  try{const txt=await f.text();state.fileLines=txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>JSON.parse(l));state.seen=new Set();
+    $("srcNote").textContent=`Source: ${f.name} (${state.fileLines.length} records, loaded locally)`;verifyAll()}catch(err){toast("Not a valid decisions.jsonl")}});
+$("harnessChip").onclick=()=>{navigator.clipboard?.writeText(state.harness);toast("Harness address copied")};
+$("navPolicy").onclick=e=>{e.preventDefault();openDrawer()};
+
+// Live mode: poll the log every 3 s; re-verify against Solana only when it changed.
+let timer=null,lastKey="";
+$("live").onclick=()=>{const el=$("live");el.classList.toggle("on");
+  if(el.classList.contains("on")){timer=setInterval(async()=>{try{const {lines}=await (await fetch("/log",{cache:"no-store"})).json();const key=JSON.stringify(lines);if(key!==lastKey){lastKey=key;verifyAll()}}catch{}},3000)}
+  else clearInterval(timer)};
+verifyAll().then(()=>{lastKey=JSON.stringify(state.lines);state.lines.forEach(l=>state.seen.add(l.sig))});
+</script>
+</body>
+</html>

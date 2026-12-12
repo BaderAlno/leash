@@ -1,0 +1,44 @@
+{
+  "name": "leash",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "keys": "tsx scripts/keys.ts",
+    "setup": "tsx scripts/setup.ts",
+    "seller": "tsx src/seller.ts",
+    "agent": "tsx src/agent.ts",
+    "scripted": "tsx src/scripted.ts",
+    "verify": "tsx src/verify-cli.ts",
+    "models": "tsx scripts/models.ts",
+    "typecheck": "tsc",
+    "trim": "tsx scripts/trim.ts",
+    "preflight": "tsx scripts/preflight.ts",
+    "tamper": "tsx scripts/tamper.ts tamper",
+    "untamper": "tsx scripts/tamper.ts untamper"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "@scure/base": "^2.5.1",
+    "@solana-program/memo": "^0.16.0",
+    "@solana-program/token": "^0.18.0",
+    "@solana/kit": "^8.6.0",
+    "@x402/core": "^2.34.0",
+    "@x402/express": "^2.34.0",
+    "@x402/fetch": "^2.34.0",
+    "@x402/svm": "^2.34.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "leash-demo-policy",
+  "allowedTools": ["fetch_paid_data", "read_web", "send_payment"],
+  "allowedOrigins": ["http://127.0.0.1:4021"],
+  "allowedPayees": ["SELLER"],
+  "maxPerCallUsdc": 0.01,
+  "maxTotalUsdc": 0.05
+}
