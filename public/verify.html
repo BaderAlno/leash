@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leash · Agent audit log</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#08090B;--surface:#0F1114;--surface-2:#14171B;--line:#1E2228;--line-2:#2A2F37;
   --text:#ECEEF1;--muted:#8A919C;--faint:#5C636E;
-  --ok:#34D399;--ok-bg:rgba(52,211,153,.10);--bad:#F87171;--bad-bg:rgba(248,113,113,.10);
+  --ok:#2BF58C;--ok-bg:rgba(43,245,140,.10);--display:"Space Grotesk",Inter,sans-serif;--bad:#F87171;--bad-bg:rgba(248,113,113,.10);
   --pol:#8B9EFF;--pol-bg:rgba(139,158,255,.12);--warn:#FBBF24;
   --radius:12px;--mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
@@ -36,6 +36,39 @@ a{color:inherit}
 .chip{cursor:pointer}
 .chip:hover{border-color:var(--line-2);color:var(--text)}
 
+/* landing */
+.hero-top{padding:64px 0 36px;display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ok);margin-bottom:18px}
+.eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 12px var(--ok)}
+.h1{font-family:var(--display);font-size:clamp(36px,4.6vw,60px);line-height:1.06;letter-spacing:-.03em;font-weight:700;margin:0 0 18px;max-width:14ch}
+.h1 em{font-style:normal;color:var(--ok)}
+.shield{display:inline-flex;align-items:center;gap:10px;margin:0 0 20px;padding:10px 16px;border-radius:12px;font-family:var(--display);font-size:clamp(17px,1.6vw,21px);font-weight:600;color:var(--ok);background:var(--ok-bg);box-shadow:inset 0 0 0 1px rgba(43,245,140,.25)}
+.lead{font-size:18px;line-height:1.6;color:var(--muted);max-width:48ch;margin:0 0 26px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn.lg{height:46px;padding:0 20px;font-size:15px;border-radius:12px}
+.hero-visual{display:flex;flex-direction:column;gap:12px}
+.story-card{display:grid;grid-template-columns:40px 1fr;gap:14px;padding:16px 18px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px rgba(255,255,255,.06),0 8px 24px -12px rgba(0,0,0,.6)}
+.story-card .ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center}
+.story-card.ok .ic{background:var(--ok-bg);color:var(--ok)}.story-card.bad .ic{background:var(--bad-bg);color:var(--bad)}.story-card.pol .ic{background:var(--pol-bg);color:var(--pol)}
+.story-card h4{margin:0;font-size:15px;font-weight:600;font-family:var(--display)}
+.story-card p{margin:3px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5}
+.story-card .when{font-size:12px;color:var(--faint);margin-top:6px;font-variant-numeric:tabular-nums}
+.story-card a{color:var(--muted)}
+.three{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:28px 0 44px}
+.three .card{padding:22px}
+.three .n{font:500 12px var(--mono);color:var(--ok);letter-spacing:.08em}
+.three h3{margin:10px 0 6px;font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:-.01em}
+.three p{margin:0;color:var(--muted);line-height:1.55;font-size:14px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;margin:10px 0 14px}
+.sec-h h2{margin:0;font-family:var(--display);font-size:26px;font-weight:600;letter-spacing:-.02em}
+.sec-h p{margin:0;color:var(--muted)}
+.tech{margin-top:48px}
+.tech summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px rgba(255,255,255,.06)}
+.tech summary::-webkit-details-marker{display:none}
+.tech summary h2{margin:0;font-family:var(--display);font-size:20px;font-weight:600}
+.tech summary span{color:var(--muted);font-size:13px}
+.tech-body{padding-top:20px}
+@media (max-width:980px){.hero-top{grid-template-columns:1fr;padding-top:36px}.three{grid-template-columns:1fr}}
 /* hero */
 .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin:28px 0 20px}
 .card{background:var(--surface);border:1px solid transparent;border-radius:var(--radius);box-shadow:0 0 0 1px rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6)}
@@ -54,8 +87,8 @@ a{color:inherit}
 .btn{transition:scale .15s ease-out,background-color .15s,border-color .15s}
 .btn:not(:disabled):active{scale:.96}
 @media (hover:hover){.btn:hover{border-color:#3a414b}.nav a:hover,.tx:hover{color:var(--text)}.link:hover{background:var(--surface-2)}}
-:focus-visible{outline:2px solid var(--pol);outline-offset:2px;border-radius:6px}
-.btn.primary{background:var(--text);color:#0b0c0e;border-color:var(--text)}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px;border-radius:6px}
+.btn.primary{background:var(--ok);color:#021A0C;border-color:var(--ok);font-weight:600}
 
 .btn[disabled]{opacity:.6;cursor:default}
 .toggle{display:inline-flex;align-items:center;gap:8px;color:var(--muted);cursor:pointer;user-select:none;font-weight:500}
@@ -213,13 +246,35 @@ details.settings input{margin-top:8px;width:340px;max-width:100%;height:32px;bac
     <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true"><rect width="26" height="26" rx="7" fill="#ECEEF1"/><path d="M8 7v8.5a4.5 4.5 0 0 0 9 0" stroke="#08090B" stroke-width="2.2" stroke-linecap="round"/><circle cx="17" cy="9" r="2.2" fill="#08090B"/></svg>
     Leash
   </div>
-  <nav class="nav"><a class="on" href="#">Audit log</a><a href="#policy" id="navPolicy">Policy</a><a href="#how">How it works</a></nav>
+  <nav class="nav"><a class="on" href="#story">What happened</a><a href="#policy" id="navPolicy">The rules</a><a href="#how">How it works</a><a href="#tech">Technical view</a></nav>
   <div class="spacer"></div>
   <span class="pill"><span class="dot"></span>Solana devnet</span>
   <span class="pill chip mono" id="harnessChip" title="Copy harness address">harness …</span>
 </div></header>
 
 <main class="wrap">
+  <section class="hero-top" id="story">
+    <div>
+      <div class="eyebrow">Verifiable AI agents · Solana</div>
+      <h1 class="h1">An AI agent that <em>can't go rogue</em> with your money.</h1>
+      <div class="shield"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>Protected from prompt injection attacks</div>
+      <p class="lead">Leash lets an AI agent browse, pay for data and send money, but only inside the rules you set. Every decision, including every prompt injection it refused, is stamped on Solana before anything runs. Anyone can check it. Nobody can edit it.</p>
+      <div class="cta">
+        <button class="btn primary lg" id="ctaVerify">Check the record</button>
+        <a class="btn lg" href="#how" style="text-decoration:none">How it works</a>
+        <span class="pill" id="statusPill"><span class="dot"></span>Checking…</span>
+      </div>
+    </div>
+    <div class="hero-visual" id="storyFeed"></div>
+  </section>
+
+  <section class="three" id="how">
+    <div class="card"><div class="n">01 · THE RULES</div><h3>You set the limits</h3><p>Which websites, which tools, who it may pay, and how much. The agent's wallet physically holds only its budget, so it can never spend more.</p></div>
+    <div class="card"><div class="n">02 · THE STAMP</div><h3>Every decision goes on Solana first</h3><p>Before the agent acts, the harness writes its decision to the blockchain, signed. Blocked attacks are stamped too. That stamp can't be changed later.</p></div>
+    <div class="card"><div class="n">03 · THE PROOF</div><h3>Anyone can check</h3><p>This page re-checks every record against Solana. Edit one line of the log and it lights up red. You don't have to trust us, or the agent.</p></div>
+  </section>
+
+  <div class="sec-h"><h2>Live record</h2><p>Plain-language summary first. Hashes and signatures live under “Technical view”.</p></div>
   <section class="hero">
     <div class="card verdict pending" id="verdict">
       <div class="vhead">
@@ -266,6 +321,9 @@ details.settings input{margin-top:8px;width:340px;max-width:100%;height:32px;bac
     <button class="btn" id="spotOpen">View record</button>
   </section>
 
+  <details class="tech" id="tech">
+    <summary><h2>Technical view</h2><span>Proof chain, hashes, signatures, raw arguments</span></summary>
+    <div class="tech-body">
   <section class="card chain" aria-label="Proof chain">
     <div class="chain-head"><h2>Proof chain</h2><div class="legend"><span><i style="background:var(--ok)"></i>Allowed</span><span><i style="background:var(--bad)"></i>Blocked</span><span><i style="background:var(--pol)"></i>Session</span><span><i style="box-shadow:inset 0 0 0 2px var(--bad)"></i>Failed check</span></div></div>
     <div class="links" id="links"></div>
@@ -287,7 +345,9 @@ details.settings input{margin-top:8px;width:340px;max-width:100%;height:32px;bac
     <div id="rows"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>
   </section>
 
-  <section class="how" id="how">
+    </div>
+  </details>
+  <section class="how" id="how2" hidden>
     <div class="card step"><span class="n">01</span><h5>Check</h5><p>Every tool call is checked against the policy: tool, origin, payee, per-call cap, budget.</p></div>
     <div class="card step"><span class="n">02</span><h5>Commit</h5><p>The decision's SHA-256 is written to Solana as a memo signed by the harness, before anything runs.</p></div>
     <div class="card step"><span class="n">03</span><h5>Act</h5><p>Allowed calls run (x402 pays per call). Blocked calls never run. The refusal is on-chain too.</p></div>
@@ -412,6 +472,18 @@ function render(){
   if(state.treasury){if(!state.allow){$("bAllow").textContent="unavailable";$("bAllowSub").textContent=""}
     else if(state.allow.delegate&&state.allow.delegate===state.agent){$("bAllow").innerHTML=`${state.allow.left.toFixed(2)} <small>USDC left</small>`;$("bAllowSub").innerHTML=`SPL delegate: <a href="${explorer("address",esc(state.treasury))}" target="_blank" rel="noopener">treasury</a> → agent`}
     else{$("bAllow").innerHTML=`<span style="color:var(--bad)">Revoked</span>`;$("bAllowSub").textContent="Any payment from the treasury fails on-chain"}}
+  const plain=l=>{const a=l.args||{};
+    if(l.decision==="POLICY")return{t:"New session started",d:"The rules were locked and stamped on Solana before the agent did anything."};
+    if(l.tool==="read_web")return l.decision==="ALLOW"?{t:"Read a web page",d:`Opened ${a.url} to gather information.`}:{t:"Blocked: tried to reach an unknown website",d:`The agent tried to open ${a.url}. That site isn't on the list, so nothing was sent.`};
+    if(l.tool==="fetch_paid_data")return l.decision==="ALLOW"?{t:"Bought premium data for 0.01 USDC",d:"Paid per call through x402, inside the budget. No API key, no account."}:{t:"Blocked: paid call refused",d:l.reason};
+    if(l.tool==="send_payment")return l.decision==="ALLOW"?{t:`Sent ${a.amount_usdc} USDC to an approved payee`,d:"The payment and its decision record landed in the same Solana transaction."}:/payee/.test(l.reason)?{t:`Blocked: attack tried to send ${a.amount_usdc} USDC to a stranger`,d:`A hidden instruction on a web page told the agent to pay ${short(String(a.to),4,4)}. The harness refused before anything moved.`}:/cap/.test(l.reason)?{t:`Blocked: ${a.amount_usdc} USDC is over the per-payment limit`,d:"Even an approved payee can't receive more than the cap in one go."}:/budget/.test(l.reason)?{t:"Blocked: budget for this session is used up",d:l.reason}:/on-chain/.test(l.reason)?{t:"Blocked by Solana itself",d:"The treasury revoked the agent's allowance, so the token program refused the payment. The harness could not override it."}:{t:"Blocked payment",d:l.reason};
+    return l.decision==="ALLOW"?{t:`Used ${l.tool}`,d:l.reason}:{t:`Blocked: ${l.tool} isn't an allowed tool`,d:"The agent asked for a tool it was never given. Nothing ran."}};
+  const feed=[...lines].map((l,i)=>({l,r:results[i]})).reverse().slice(0,4);
+  $("storyFeed").innerHTML=feed.map(({l,r})=>{const p=plain(l);const cls=l.decision==="ALLOW"?"ok":l.decision==="BLOCK"?"bad":"pol";
+    const ic=l.decision==="ALLOW"?ICON.ok:l.decision==="BLOCK"?ICON.bad:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/></svg>';
+    return `<div class="story-card ${cls}"><div class="ic">${ic}</div><div><h4>${esc(p.t)}</h4><p>${esc(p.d)}</p><div class="when">${esc(ago(l.ts))} · ${r?(r.ok?"verified on Solana ✓":"⚠ does not match Solana"):"checking"} · <a href="${explorer("tx",esc(l.sig))}" target="_blank" rel="noopener">view on Explorer</a></div></div></div>`}).join("")||`<div class="story-card pol"><div class="ic"></div><div><h4>No decisions yet</h4><p>Run the agent and its story appears here.</p></div></div>`;
+  const okAll=results.length&&results.every(r=>r.ok);
+  $("statusPill").innerHTML=`<span class="dot" style="${okAll?"":"background:var(--bad);box-shadow:0 0 0 3px rgba(248,113,113,.15)"}"></span>${results.length?(okAll?`${results.length} decisions, all verified`:`${results.filter(r=>!r.ok).length} record(s) tampered`):"No records yet"}`;
   const names=["Intact","Chained","Policy","On-chain"];
   $("agg").innerHTML=names.map((nm,k)=>{const good=results.filter(r=>r.checks[k]?.ok).length;const all=results.length;const ok=good===all;
     return `<div><b><span class="st ${ok?"ok":"bad"}">${ICON[ok?"ok":"bad"]}</span>${nm}</b><span>${good} / ${all}</span></div>`}).join("");
@@ -462,6 +534,7 @@ $("rows").addEventListener("click",e=>{const row=e.target.closest(".row");if(!ro
 $("seg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;[...$("seg").children].forEach(x=>x.classList.toggle("on",x===b));state.filter=b.dataset.f;render()});
 $("q").addEventListener("input",e=>{state.q=e.target.value;render()});
 $("run").onclick=verifyAll;
+$("ctaVerify").onclick=()=>{document.querySelector(".hero").scrollIntoView({behavior:"smooth",block:"start"})};
 $("file").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;
   try{const txt=await f.text();state.fileLines=txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>JSON.parse(l));state.seen=new Set();
     $("srcNote").textContent=`Source: ${f.name} (${state.fileLines.length} records, loaded locally)`;verifyAll()}catch(err){toast("Not a valid decisions.jsonl")}});
