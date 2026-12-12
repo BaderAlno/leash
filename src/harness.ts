@@ -154,10 +154,12 @@ export class Harness {
         // Nothing moved, the ALLOW memo did not land either (same transaction). Record the refusal instead.
         const msg = String((err as Error)?.message ?? err);
         let blob = msg;
-        try { blob += " " + JSON.stringify((err as { context?: unknown }).context ?? {}) + " " + String((err as { cause?: unknown }).cause ?? ""); } catch { /* keep msg */ }
+        // Simulation errors (SolanaError -32002) carry BigInt fields in context: stringify them as text, and read cause separately.
+        blob += " " + String((err as { cause?: unknown }).cause ?? "");
+        try { blob += " " + JSON.stringify((err as { context?: unknown }).context ?? {}, (_k, v) => typeof v === "bigint" ? v.toString() : v); } catch { /* keep msg */ }
         // SPL Token errors: 1 = InsufficientFunds (balance or allowance), 4 = OwnerMismatch (signer is no longer a delegate).
-        const why = /"Custom":\s*4|custom program error: 0x4|owner does not match/i.test(blob) ? "no allowance (revoked)"
-          : /"Custom":\s*1\b|custom program error: 0x1\b|insufficient/i.test(blob) ? "insufficient funds or allowance"
+        const why = /"Custom":\s*4\b|custom program error: (0x|#)4\b|owner does not match/i.test(blob) ? "no allowance (revoked)"
+          : /"Custom":\s*1\b|custom program error: (0x|#)1\b|insufficient/i.test(blob) ? "insufficient funds or allowance"
           : "transaction rejected";
         const b = this.entry(call.tool, call.args, "BLOCK", `on-chain refusal by the token program: ${why}`);
         const bh = hashEntry(b);
